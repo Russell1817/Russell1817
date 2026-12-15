@@ -1,0 +1,23 @@
+name: banner
+on:
+  push:
+    paths: [".github/workflows/banner.yml", "src/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy fonts-inter python3-pil python3-numpy
+      - run: |
+          gcc -O3 -ffast-math src/banner.c -o /tmp/banner -lm
+          /tmp/banner > /tmp/raw
+          /usr/bin/python3 src/encode.py
+          echo '![Vo Hoang Anh. QA/Testing, AI and RAG at HUFLIT](banner.webp)' > README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md banner.webp
+          git commit -m "Render banner"
+          git push
