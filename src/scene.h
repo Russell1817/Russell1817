@@ -27,21 +27,24 @@ float f=fbm(p,8), g=fbm(add(mul(p,1.7),v(9,3,2)),8), dk=fbm(add(mul(p,2.6),v(3,8
 float b=expf(-powf((w-.78+.2*(u-1.2))/.36,2)); float den=ss(.42,.78,f)*b; float dust=ss(.46,.66,dk)*.85;
 V c=v(.0016,.0026,.0055); c=add(c,mul(v(.030,.052,.075),den)); c=add(c,mul(v(.085,.045,.040),den*ss(.48,.72,g))); c=add(c,mul(v(.012,.040,.040),b*ss(.4,.8,g)*.6));
 return mul(c,1-dust*b);}
-static float A1,A2,WT;
-static V rot(V p,float a){float c=cosf(a),q=sinf(a);return v(p.x*c+p.z*q,p.y,-p.x*q+p.z*c);}
+static float A1,RT,MA; static V MC; /* moon centre in planet radii */
+#define MR .105f
+static V moon(float x,float y,V bg){float mx=(x-MC.x)/MR,my=(y-MC.y)/MR,m2=mx*mx+my*my;if(m2>1.12f)return bg;float m=sqrtf(m2),z=sqrtf(cl(1-m2));V n=v(mx,my,z);V t=v(n.x*cosf(MA)+n.z*sinf(MA),n.y,-n.x*sinf(MA)+n.z*cosf(MA));float k=fbm(add(mul(t,2.6),v(4,4,9)),6),k2=fbm(add(mul(t,9),v(1,2,3)),5);V nb=nrm(add(n,mul(v(k2-.5,k-.5,0),.5)));float li=ss(-.04,.3,dot(nb,Ls));float pl=dot(MC,Ls);V o=add(MC,mul(Ls,-pl));if(pl<0)li*=ss(.92,1.12,sqrtf(dot(o,o)));V c=mul(v(.60,.59,.57),(.35+.9*ss(.3,.65,k))*li*.8+.0025);return mix(bg,c,ss(1.035,.965,m));}
+static float msh(V p){V q=add(MC,mul(p,-1));float t=dot(q,Ls);if(t<0)return 1;V o=add(q,mul(Ls,-t));return .12f+.88f*ss(MR*.8f,MR*1.25f,sqrtf(dot(o,o)));}
+static V rot(V p,float a){float f=3*(atan2f(p.z,p.x)+a),r=sqrtf(p.x*p.x+p.z*p.z)*.62f;return v(r*cosf(f),p.y,r*sinf(f));}
 static V alb(V p){V tw=v(p.x*2.4,p.y*5,p.z*2.4); float w1=fbm(tw,6)-.5, w2=fbm(add(mul(v(p.x*5,p.y*13,p.z*5),1),v(w1*3,w1*2,0)),6)-.5; float la=p.y+.055*w1+.028*w2;
 float b1=ns(v(la*7+20,1,1)),b2=ns(v(la*17+50,2,5)),b3=ns(v(la*44+9,6,3)); float st=fbm(v(p.x*4+w2*2,la*60,p.z*4),5);
 float t=cl(.5*b1+.28*b2+.14*b3+.3*st-.12);
 V c=mix(v(.020,.115,.085),v(.085,.33,.215),ss(.15,.5,t)); c=mix(c,v(.36,.62,.43),ss(.45,.72,t)); c=mix(c,v(.78,.86,.68),ss(.7,.95,t)); c=mix(c,v(.05,.17,.16),ss(.62,.98,fabsf(p.y))*.75);
 return c;}
-static V shade(float px,float py,V bg){ const float R=232,cx=1790,cy=372; float x=(px-cx)/R,y=-(py-cy)/R; float d2=x*x+y*y,d=sqrtf(d2); V col=bg; float zs=-9;
+static V shade(float px,float py,V bg){ const float R=232,cx=1790,cy=372; float x=(px-cx)/R,y=-(py-cy)/R; float d2=x*x+y*y,d=sqrtf(d2); if(MC.z<=0)bg=moon(x,y,bg); V col=bg; float zs=-9;
 float dd=d>1e-4?d:1e-4; V dir=v(x/dd,y/dd,0); float lit=cl(dot(dir,Ls)*1.05+.22); float h=d>1?d-1:0; V air=add(bg,mul(v(.17,.46,.42),lit*(.50*expf(-h/.009)+.09*expf(-h/.035)+.018*expf(-h/.16)))); if(d>1) col=air;
 else { float z=sqrtf(1-d2); zs=z; V n=v(x,y,z); V p=v(dot(n,U),dot(n,N),dot(n,Wv));
-V c=mix(alb(rot(p,A1)),alb(rot(p,A2)),WT);
-float ndl=dot(n,Ls); float li=ss(-.10,.22,ndl)*powf(cl(ndl*.92+.08),.85); li*=.35+.65*powf(z,.45);
+V c=alb(rot(p,A1));
+float ndl=dot(n,Ls); float li=ss(-.10,.22,ndl)*powf(cl(ndl*.92+.08),.85); li*=(.35+.65*powf(z,.45))*msh(n);
 float den=dot(Ls,N); float tt=-dot(n,N)/den; if(tt>0){V q=add(n,mul(Ls,tt));V rc;float a=ringd(sqrtf(dot(q,q)),&rc);li*=1-.82*a;}
 col=mul(c,li*1.12+.0012); float fr=powf(1-z,3.2); col=add(col,mul(v(.16,.44,.40),fr*cl(ndl*1.1+.2)*.5)); 
 float e=ss(1,.993,d); col=mix(air,col,e);} 
-float zr=-(N.x*x+N.y*y)/N.z; V P=v(x,y,zr); float r=sqrtf(dot(P,P)); V rc; float a=ringd(r,&rc); if(a>0&&zr>zs){ float pl=dot(P,Ls); V o=add(P,mul(Ls,-pl)); float sh=1; if(pl<0)sh=ss(.965,1.03,sqrtf(dot(o,o))); V c=mul(rc,(.62*sh+.010)*(.75+.25*a)); col=mix(col,c,a*.95);} 
-{ float mx=(px-1236)/25,my=-(py-168)/25,m2=mx*mx+my*my; if(m2<1.1){float m=sqrtf(m2);float z=sqrtf(cl(1-m2));V n=v(mx,my,z);float k=fbm(add(mul(n,2.6),v(4,4,9)),6),k2=fbm(add(mul(n,9),v(1,2,3)),5);V nb=nrm(add(n,mul(v(k2-.5,k-.5,0),.55)));float li=ss(-.04,.3,dot(nb,Ls));V c=mul(v(.62,.60,.57),(.35+.9*ss(.3,.65,k))*li*.8+.002);col=mix(col,c,ss(1.03,.97,m));}}
+float zr=-(N.x*x+N.y*y)/N.z; V P=v(x,y,zr); float r=sqrtf(dot(P,P)); V rc; float a=ringd(r,&rc); if(a>0&&zr>zs){ float pl=dot(P,Ls); V o=add(P,mul(Ls,-pl)); float sh=1; if(pl<0)sh=ss(.965,1.03,sqrtf(dot(o,o)));sh*=msh(P); V U2=U,W2=Wv;float th=atan2f(dot(P,W2),dot(P,U2)),f5=5*th-RT;float cl5=ns(v(r*34,1.5f*cosf(f5)+9,1.5f*sinf(f5)+9))*.6f+ns(v(r*90,3*cosf(f5)+20,3*sinf(f5)+3))*.4f;V c=mul(rc,(.62*sh+.010)*(.75+.25*a)*(.78f+.44f*cl5)); col=mix(col,c,a*.95);} 
+if(MC.z>0)col=moon(x,y,col);
 return col;}
