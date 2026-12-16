@@ -1,0 +1,24 @@
+name: orbit
+on:
+  push:
+    paths: [".github/workflows/orbit.yml"]
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy fonts-inter python3-pil python3-numpy
+      - run: |
+          git mv -f next/scene.h src/scene.h
+          git mv -f next/banner.c src/banner.c
+          sed -i -e 's/1600, 480, 120/1280, 384, 384/' -e "s/'\], 91)/'], 73)/" -e "s/'\], 31)/'], 25)/" -e 's/(86, 248)/(69, 198)/' -e 's/(89, 304)/(71, 243)/' -e 's/Blur(11)/Blur(9)/' -e 's/duration=83/duration=[42, 42, 41] * 128/' -e 's/quality=80, method=3/quality=72, method=4/' src/encode.py
+          gcc -O3 -ffast-math src/banner.c -o /tmp/banner -lm
+          /tmp/banner > /tmp/raw
+          /usr/bin/python3 src/encode.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A src banner.webp
+          git commit -m "Add orbiting moon and parallax"
+          git push
